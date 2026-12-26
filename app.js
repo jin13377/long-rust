@@ -12,7 +12,7 @@ const EN = {
   full: "Full screen",
   g1: "Start with a tired Cardinal",
   g2: "Every run earns scrap. Scrap becomes tyres, engine, tank, spikes and nitro, and all of it shows on the car. Finish one vehicle and you may buy the next.",
-  r1: "Five roads, from autumn farmland to where the light ends",
+  r1: "Six roads, from autumn farmland to where the light ends",
   r2: "Sun, fog, rain, snow and thunder take turns. Bad weather pays better.",
   d1: "Five kinds of dead",
   d2: "They grab the car, tear panels off and drag it down. Run them over, shoot them or let a fuel drum do the work.",
@@ -42,7 +42,7 @@ const EN = {
   size: "Free in your browser · No installation",
   intro:
     "All you wanted was to fill up and drive home. The voices on the radio start to sound strange. Under the next street lamp, someone is standing in the road.",
-  loop: "The Long Rust is a side-scrolling 2.5D survival game. When the tank runs dry or the car gives out, take your scrap back to the garage. Rebuild and see how far you can get on five different roads.",
+  loop: "The Long Rust is a side-scrolling 2.5D survival game. When the tank runs dry or the car gives out, take your scrap back to the garage. Rebuild and see how far you can get on six different roads.",
   behind: "Behind the game",
   vibe: "Vibe coding in the garage",
   vibe1:
@@ -53,7 +53,7 @@ const EN = {
     "For now I'm sharing the game with friends. Give it a go and tell me how far you got and what made you try another run. A Steam release is a possibility down the road.",
   get: "Play or download",
   web: "Browser",
-  websize: "About 130 MB on first launch",
+  websize: "About 140 MB on first launch",
   webinfo: "Play right away. Your progress stays in this browser. Turn your phone sideways for touch controls.",
   windowsinfo:
     "Extract the entire ZIP. Run LongRust.exe inside the folder. Windows may show a warning because this test build is unsigned.",
@@ -155,6 +155,14 @@ const ROADS = [
       "Past the city the smoke never lifts. No sun, no moon, no lights but yours.",
     ],
   ],
+  [
+    "Boneyard Mile",
+    "2 750 m",
+    [
+      "Motorvägen ut ur staden, i skymning. Alla skulle hit och ingen kom fram. Öppen från början.",
+      "The motorway out of the city, at dusk. Everyone headed here and nobody got through. Open from the start.",
+    ],
+  ],
 ];
 const DEAD = [
   [
@@ -227,7 +235,11 @@ const KEYS = [
   [["Shift"], ["Nitro", "Nitro"]],
   [["H"], ["Tuta", "Horn"]],
   [["C"], ["Byt kamera, även förarplatsen", "Next camera, the driver's seat too"]],
-  [["T"], ["Nästa låt, håll inne för att stänga av", "Next song, hold to switch off"]],
+  [
+    ["B", "T"],
+    ["Förra och nästa låt, håll inne T för att stänga av", "Previous and next song, hold T to switch off"],
+  ],
+  [["F1"], ["Alla knappar, och volymen", "Every key, and the volume"]],
   [["Esc"], ["Paus", "Pause"]],
 ];
 const data = (id) => {
@@ -374,11 +386,13 @@ player.onended = () => tune(on + 1);
 
 const shots = [
   [2, "Ett hopp över Salt Highway", "Catching air on Salt Highway"],
+  [45, "Skymning på Boneyard Mile", "Dusk on Boneyard Mile"],
   [27, "Cardinal tappar en dörr på Ash Road", "The Cardinal loses a door on Ash Road"],
   [14, "Under gatlyktan i Cinder City", "Under a street lamp in Cinder City"],
   [3, "Jackal i snöstorm på Pine Pass", "The Jackal in a snowstorm on Pine Pass"],
   [20, "Tusker med kanon i garaget", "The Tusker with a cannon in the garage"],
   [9, "En bränsletunna exploderar", "A fuel drum explodes"],
+  [47, "När karossen ger upp", "When the body gives out"],
   [39, "Vid ratten i Cardinal", "Behind the wheel of the Cardinal"],
   [16, "Vägvalet vid Ridge Road", "The fork at Ridge Road"],
 ];
