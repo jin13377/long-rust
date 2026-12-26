@@ -29,10 +29,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a09; col
 <script src="index.js"></script>
 <script>
 "use strict";
-const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":125812528,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":125861748,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 // The large files come in compressed pieces, because free hosts take no file above 25 MB. tools/make_lite.py cuts them and
 // writes here how many there are of each. The engine asks for the whole file and gets it, joined on the way in.
-const PIECES = {"index.pck": 6, "index.wasm": 2}, MARK = "?v=062e00cc", get = window.fetch.bind(window);
+const PIECES = {"index.pck": 6, "index.wasm": 2}, MARK = "?v=aee019b4", get = window.fetch.bind(window);
 const piece = (at, left) => get(at).then(r => { if (!r.ok) throw new Error("Could not fetch " + at + " (" + r.status + ")"); return r.body.pipeThrough(new DecompressionStream("gzip")); })
 	.catch(e => { if (!left) throw e; return new Promise(r => setTimeout(r, 1000)).then(() => piece(at, left - 1)); });
 window.fetch = (what, how) => {
@@ -53,8 +53,60 @@ let quality = null; try { quality = localStorage.getItem("longrust_quality"); } 
 quality = quality === null ? (small ? 0 : 1) : +quality;
 // How many rows of points the picture gets. A phone has three times as many as anybody can see at that size, and on a big
 // dense screen every one of them costs. High quality takes what the screen has.
-const ROWS = small ? 720 : quality < 2 ? 1080 : 9999, full = window.devicePixelRatio || 1;
-Object.defineProperty(window, "devicePixelRatio", { configurable: true, get: () => Math.min(full, ROWS / Math.max(1, small ? Math.min(innerWidth, innerHeight) : innerHeight)) });
+const ask = new URLSearchParams(location.search), full = window.devicePixelRatio || 1;
+const fixed = Math.max(0, Math.min(4320, Number(ask.get("rows")) || 0));
+const ceiling = fixed || (small ? 720 : quality < 2 ? 1080 : 9999);
+const floor = small ? 540 : 720;
+const height = () => Math.max(1, small ? Math.min(innerWidth, innerHeight) : innerHeight);
+let rows = ceiling;
+Object.defineProperty(window, "devicePixelRatio", { configurable: true, get: () => Math.min(full, rows / height()) });
+
+// Only respond to sustained misses, never to a single load, tab switch or GC pause.
+// Keep the CSS size, controls and simulation unchanged. At most two reductions, no
+// back-and-forth resizing during a drive. High and explicit ?rows= stay fixed.
+const measure = ask.has("measure"), adaptive = !fixed && quality < 2 && !ask.has("fixed");
+let samples = 0, slow = 0, elapsed = 0, pressure = 0, step = 0, settle = 0;
+function budget(t, dt) {
+	if (!adaptive || step >= 2 || load.isConnected) return;
+	if (dt > 250 || document.hidden || (small && innerHeight > innerWidth)) {
+		samples = slow = elapsed = pressure = 0; settle = t + 1200; return;
+	}
+	if (t < settle) return;
+	elapsed += dt; samples++; if (dt > 22) slow++;
+	if (elapsed < 1500) return;
+	pressure = samples >= 10 && slow > samples * 0.35 ? pressure + 1 : 0;
+	samples = slow = elapsed = 0;
+	if (pressure < 2) return;
+	const actual = Math.min(rows, full * height());
+	if (actual > floor + 32) {
+		rows = Math.max(floor, Math.round(actual * 0.84));
+		step++;
+	}
+	pressure = 0; settle = t + 1800;
+}
+
+// Many phones change their picture 120 times a second. The game cannot always keep up with that, and then some pictures stay
+// twice as long as others, which is seen as jerks. So a phone gets every second one: 60 a second, evenly, and it stays cooler.
+// A screen with 60 or 90 is left alone. ?free lets a phone draw as often as it can. ?measure shows how smoothly it runs, in a
+// corner and nowhere else; ?measure&rows=540 the same with a smaller picture.
+const least = small && !ask.has("free") ? 10 : 0, soon = window.requestAnimationFrame.bind(window), drawn = []; let last = 0;
+window.requestAnimationFrame = f => soon(function look(t) {
+	if (t !== last && t - last < least) return soon(look);            // more than one may ask for the same picture
+	if (last && t > last) {
+		budget(t, t - last);
+		if (measure && drawn.push([t, t - last]) > 9000) drawn.splice(0, 4500);
+	}
+	last = t; f(t);
+});
+if (ask.has("measure")) {
+	const box = document.body.appendChild(document.createElement("div")); box.style.cssText = "position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:9;padding:4px 10px;background:#000b;font:12px/1.35 monospace;white-space:pre;pointer-events:none";
+	setInterval(() => {
+		const line = (name, s) => { const a = drawn.filter(d => d[0] > last - 1000 * s).map(d => d[1]).sort((x, y) => x - y), n = a.length; if (!n) return name; const at = p => a[Math.min(n - 1, Math.floor(p * n))].toFixed(0), over = w => a.filter(x => x > w).length;
+			return `${name} ${(1000 * n / a.reduce((x, y) => x + y, 0)).toFixed(0)} fps   half ${at(.5)}  95% ${at(.95)}  99% ${at(.99)}  worst ${at(1)} ms   over 34/50/100 ms: ${over(34)}/${over(50)}/${over(100)}`; };
+		const c = document.getElementById("canvas"), p = window.shaderCount;
+		box.textContent = [line(" 5 s", 5), line("60 s", 60), `${c.width}x${c.height}  ${least ? "even" : "free"}  graphics: ${p ? p.given + " ready, " + p.own + " not" : "no help here"}`].join("\n");
+	}, 1000);
+}
 
 const picture = document.getElementById("canvas").getContext("webgl2", { alpha: false, depth: true, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: "default", failIfMajorPerformanceCaveat: false });      // just as the engine asks for it
 // Once per picture the engine asks whether this switch is on, and the answer waits for everything drawn so far. So: remember it.
@@ -86,11 +138,11 @@ if (picture) {
 const MORE = "EXT_color_buffer_float EXT_color_buffer_half_float EXT_float_blend EXT_texture_norm16 OES_texture_float_linear WEBGL_clip_cull_distance WEBGL_multi_draw OVR_multiview2 EXT_clip_control EXT_depth_clamp EXT_polygon_offset_clamp";
 async function warm(tell) {
 	const gl = picture, side = gl && gl.getExtension("KHR_parallel_shader_compile");
-	if (!side || typeof DecompressionStream === "undefined") return { said: "nothing, not possible here" };
-	const got = await fetch(CONFIG.executable + ".programs.gz"); if (!got.ok) return { said: "nothing, no list" };
+	if (!side || typeof DecompressionStream === "undefined") return "nothing, not possible here";
+	const got = await fetch(CONFIG.executable + ".programs.gz" + MARK); if (!got.ok) return "nothing, no list";
 	const d = await new Response(got.body.pipeThrough(new DecompressionStream("gzip"))).json();
 	for (const e of MORE.split(" ")) gl.getExtension(e);
-	const bit = 1 << quality, mine = d.programs.filter(p => p.q & bit), one = mine.filter(p => p.one & bit), rest = mine.filter(p => !(p.one & bit));
+	const bit = 1 << quality, mine = d.programs.filter(p => p.q & bit);
 	const cores = navigator.hardwareConcurrency || 4, busy = [], ready = new Map(), known = new Set(), real = {}, count = { given: 0, own: 0, bad: 0 };
 	for (const k of ["createProgram", "shaderSource", "compileShader", "attachShader", "bindAttribLocation", "transformFeedbackVaryings", "linkProgram", "getShaderParameter", "getProgramParameter", "deleteProgram"]) real[k] = gl[k].bind(gl);
 	const mark = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return s.length + "." + (a >>> 0) + "." + (b >>> 0); };
@@ -117,6 +169,7 @@ async function warm(tell) {
 	gl.bindAttribLocation = (p, i, n) => { (p.at ??= []).push([i, n]); real.bindAttribLocation(p, i, n); };
 	gl.transformFeedbackVaryings = (p, v, m) => { p.tf = [v, m]; real.transformFeedbackVaryings(p, v, m); };
 	gl.linkProgram = p => {
+		if (window.asked) window.asked(p);                    // tools/web/record.mjs writes down what the engine wants
 		const [v, f] = p.sh || [], id = v && f ? name(v.mark, f.mark, p.at || [], p.tf || null) : "", o = ready.get(id);
 		if (o && real.getProgramParameter(o.prog, gl.LINK_STATUS)) { ready.delete(id); p.inner = o.prog; count.given++; return; }
 		for (const s of [v, f]) if (s && s.late) { s.late = false; real.compileShader(s); }
@@ -127,39 +180,34 @@ async function warm(tell) {
 		const f = gl[k].bind(gl); gl[k] = (p, a, b) => f(stand(p), a, b);
 	}
 
-	const run = async (todo, wide, pause, tell) => {
-		const all = todo.length; let done = 0;
-		while (todo.length || busy.length) {
-			if (gl.isContextLost()) return;
-			for (let n = 0; todo.length && busy.length < wide && n < (tell ? 9 : 1); n++) busy.push(begin(todo.shift()));
-			gl.flush(); await new Promise(r => setTimeout(r, pause));
-			for (let i = busy.length - 1; i >= 0; i--) if (real.getProgramParameter(busy[i].prog, side.COMPLETION_STATUS_KHR)) {
-				if (!real.getProgramParameter(busy[i].prog, gl.LINK_STATUS)) count.bad++;
-				busy[i].sh.forEach(s => gl.deleteShader(s)); busy.splice(i, 1); done++;
-			}
-			if (tell) tell(done / all);
+	// All of them before the start: what is left for later is felt as jerks during the first drive.
+	const all = mine.length; let done = 0; window.shaderCount = count;
+	while (mine.length || busy.length) {
+		if (gl.isContextLost()) break;
+		for (let n = 0; mine.length && busy.length < 2 * cores && n < 9; n++) busy.push(begin(mine.shift()));
+		gl.flush(); await new Promise(r => setTimeout(r, 15));
+		for (let i = busy.length - 1; i >= 0; i--) if (real.getProgramParameter(busy[i].prog, side.COMPLETION_STATUS_KHR)) {
+			if (!real.getProgramParameter(busy[i].prog, gl.LINK_STATUS)) count.bad++;
+			busy[i].sh.forEach(s => gl.deleteShader(s)); busy.splice(i, 1); done++;
 		}
-	};
-	const n1 = one.length, n2 = rest.length, t = performance.now(), bad = () => (count.bad ? ", " + count.bad + " of them did not work" : "");
-	window.shaderCount = count; await run(one, 2 * cores, 15, tell);
-	return { said: n1 + " programs" + bad(), rest: async () => {                    // while the game is already running: more gently
-		await run(rest, Math.max(2, cores >> 1), 40, null); console.log("PREPARED the other " + n2 + " after " + Math.round((performance.now() - t) / 1000) + " s" + bad());
-	} };
+		tell(done / all);
+	}
+	return all + " programs" + (count.bad ? ", " + count.bad + " of them did not work" : "");
 }
 
 (async () => {
 	const fail = e => { console.error(e); load.style.display = "flex"; say.textContent = "The game could not start.\n" + (e && e.message || e); };
 	const lacks = Engine.getMissingFeatures({ threads: false });
 	if (lacks.length) return fail("This browser lacks: " + lacks.join(", "));
-	let file = 0, prog = 0, then = null, t0 = performance.now();
+	let file = 0, prog = 0, t0 = performance.now();
 	const show = () => { bar.style.width = 100 * (0.5 * file + 0.5 * prog) + "%"; say.textContent = file < 1 ? "Loading the game" : "Preparing the graphics. This takes longest the first time."; };
 	const engine = new Engine(CONFIG), pack = CONFIG.mainPack || CONFIG.executable + ".pck";
 	engine.config.update({ onProgress: (a, b) => { file = b > 0 ? a / b : 0; show(); } });
 	try {
-		const ready = warm(x => { prog = x; show(); }).catch(e => ({ said: "nothing: " + e })).then(r => { prog = 1; show(); then = r.rest; console.log("PREPARED " + r.said + " in " + Math.round(performance.now() - t0) + " ms"); });
+		const ready = warm(x => { prog = x; show(); }).catch(e => "nothing: " + e).then(said => { prog = 1; show(); console.log("PREPARED " + said + " in " + Math.round(performance.now() - t0) + " ms"); });
 		await Promise.all([engine.init(CONFIG.executable), engine.preloadFile(pack, pack), ready]);
 		await engine.start({ args: ["--main-pack", pack].concat(CONFIG.args || []) });
-		load.remove(); if (then) setTimeout(then, 1500);
+		load.remove();
 		// On a phone the address bar takes a fifth of the height. The first touch gives the game the whole screen, lying down.
 		// The browser's own back gesture leaves it, and Settings has "Full screen". An iPhone does not allow it: nothing happens.
 		if (small) addEventListener("pointerup", () => { const c = document.getElementById("canvas"); if (c.requestFullscreen && !document.fullscreenElement) c.requestFullscreen({ navigationUI: "hide" }).then(() => screen.orientation.lock("landscape")).catch(() => {}); }, { once: true, capture: true });
