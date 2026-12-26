@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
+<title>Long Rust</title>
+<style>
+:root { --left: env(safe-area-inset-left, 0px); --right: env(safe-area-inset-right, 0px); }  /* the camera hole of a phone: main.gd asks for these */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a09; color: #e8dcc8; font: 600 15px/1.5 system-ui, sans-serif; touch-action: none; -webkit-user-select: none; user-select: none; }
+#canvas { display: block; }
+#canvas:focus { outline: none; }
+#load { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 0 12vw; background: linear-gradient(#0b0a09 0 55%, #1b0e08); }
+#load h1 { margin: 0; font-size: clamp(34px, 8vw, 76px); font-weight: 800; letter-spacing: .02em; line-height: 1; }
+#bar { height: 5px; background: #2a2320; }
+#bar i { display: block; height: 100%; width: 0; background: #e8722c; transition: width .25s; }
+#say { min-height: 1.5em; color: #a99c8a; white-space: pre-line; }
+#turn { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; background: #0b0a09; font-size: 22px; text-align: center; padding: 2em; }
+@media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
+</style>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="load"><h1>LONG RUST</h1><div id="bar"><i></i></div><div id="say">Loading</div></div>
+<div id="turn">Turn your phone sideways to drive</div>
+<noscript>This game needs JavaScript.</noscript>
+<script src="index.js"></script>
+<script>
+"use strict";
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":125812608,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+// The large files come in compressed pieces, because free hosts take no file above 25 MB. tools/make_lite.py cuts them and
+// writes here how many there are of each. The engine asks for the whole file and gets it, joined on the way in.
+const PIECES = {"index.pck": 6, "index.wasm": 2}, get = window.fetch.bind(window);
+const piece = (at, left) => get(at).then(r => { if (!r.ok) throw new Error("Could not fetch " + at + " (" + r.status + ")"); return r.body.pipeThrough(new DecompressionStream("gzip")); })
+	.catch(e => { if (!left) throw e; return new Promise(r => setTimeout(r, 1000)).then(() => piece(at, left - 1)); });
+window.fetch = (what, how) => {
+	const n = PIECES[what]; if (!n) return get(what, how);
+	const all = Array.from({ length: n }, (_, i) => piece(what + "." + i + ".part", 3)); all.forEach(p => p.catch(() => {})); let i = 0, from = null;
+	const whole = new ReadableStream({ async pull(to) {
+		for (;;) {
+			if (!from) { if (i === n) return to.close(); from = (await all[i++]).getReader(); }
+			const { done, value } = await from.read(); if (!done) return to.enqueue(value); from = null;
+		}
+	} });
+	return Promise.resolve(new Response(whole, { headers: { "content-type": what.endsWith(".wasm") ? "application/wasm" : "application/octet-stream" } }));
+};
+const load = document.getElementById("load"), say = document.getElementById("say"), bar = document.querySelector("#bar i");
+
+const small = /Android|iPhone|iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
+let quality = null; try { quality = localStorage.getItem("longrust_quality"); } catch (e) { /* private window */ }
+quality = quality === null ? (small ? 0 : 1) : +quality;
+// How many rows of points the picture gets. A phone has three times as many as anybody can see at that size, and on a big
+// dense screen every one of them costs. High quality takes what the screen has.
+const ROWS = small ? 720 : quality < 2 ? 1080 : 9999, full = window.devicePixelRatio || 1;
+Object.defineProperty(window, "devicePixelRatio", { configurable: true, get: () => Math.min(full, ROWS / Math.max(1, small ? Math.min(innerWidth, innerHeight) : innerHeight)) });
+
+const picture = document.getElementById("canvas").getContext("webgl2", { alpha: false, depth: true, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: "default", failIfMajorPerformanceCaveat: false });      // just as the engine asks for it
+// Once per picture the engine asks whether this switch is on, and the answer waits for everything drawn so far. So: remember it.
+if (picture) {
+	const SWITCH = picture.SCISSOR_TEST, on = picture.enable.bind(picture), off = picture.disable.bind(picture), ask = picture.getParameter.bind(picture); let is = false;
+	picture.enable = w => { if (w === SWITCH) is = true; on(w); };
+	picture.disable = w => { if (w === SWITCH) is = false; off(w); };
+	picture.getParameter = w => (w === SWITCH ? is : ask(w));
+	// It also asks a few times per picture whether what it draws into is complete. Same places, same textures, same answer.
+	const DRAW = picture.DRAW_FRAMEBUFFER, READ = picture.READ_FRAMEBUFFER, GOOD = picture.FRAMEBUFFER_COMPLETE, names = new WeakMap(), held = new WeakMap(), good = new Set(); let count = 0, to = null, from = null;
+	const nr = o => { if (!o) return 0; let n = names.get(o); if (!n) names.set(o, n = ++count); return n; };
+	const bind = picture.bindFramebuffer.bind(picture), whole = picture.checkFramebufferStatus.bind(picture);
+	picture.bindFramebuffer = (t, f) => { if (t !== READ) to = f; if (t !== DRAW) from = f; bind(t, f); };
+	for (const [k, at] of [["framebufferTexture2D", 3], ["framebufferTextureLayer", 2], ["framebufferRenderbuffer", 3]]) {
+		const set = picture[k].bind(picture);
+		picture[k] = (t, place, ...a) => { const f = t === READ ? from : to; if (f) { let h = held.get(f); if (!h) held.set(f, h = {}); h[place] = nr([t, place, ...a][at]) + ":" + a.join(); } set(t, place, ...a); };
+	}
+	picture.checkFramebufferStatus = t => {
+		const f = t === READ ? from : to, h = f && held.get(f); if (!h) return whole(t);
+		const key = JSON.stringify(h); if (good.has(key)) return GOOD;
+		const s = whole(t); if (s === GOOD) good.add(key); return s;
+	};
+}
+
+// The graphics card has to translate every shader program once. The engine asks for them one at a time and waits for each,
+// which can take a minute at the very first start. So while the game downloads, all of them are translated here side by side,
+// in the very picture the game will draw in, and handed over ready-made when the engine asks. Without the list, or where the
+// browser cannot do this, the game starts all the same, only slower. How the list is made: tools/web/programs.py.
+const MORE = "EXT_color_buffer_float EXT_color_buffer_half_float EXT_float_blend EXT_texture_norm16 OES_texture_float_linear WEBGL_clip_cull_distance WEBGL_multi_draw OVR_multiview2 EXT_clip_control EXT_depth_clamp EXT_polygon_offset_clamp";
+async function warm(tell) {
+	const gl = picture, side = gl && gl.getExtension("KHR_parallel_shader_compile");
+	if (!side || typeof DecompressionStream === "undefined") return { said: "nothing, not possible here" };
+	const got = await fetch(CONFIG.executable + ".programs.gz"); if (!got.ok) return { said: "nothing, no list" };
+	const d = await new Response(got.body.pipeThrough(new DecompressionStream("gzip"))).json();
+	for (const e of MORE.split(" ")) gl.getExtension(e);
+	const bit = 1 << quality, mine = d.programs.filter(p => p.q & bit), one = mine.filter(p => p.one & bit), rest = mine.filter(p => !(p.one & bit));
+	const cores = navigator.hardwareConcurrency || 4, busy = [], ready = new Map(), known = new Set(), real = {}, count = { given: 0, own: 0, bad: 0 };
+	for (const k of ["createProgram", "shaderSource", "compileShader", "attachShader", "bindAttribLocation", "transformFeedbackVaryings", "linkProgram", "getShaderParameter", "getProgramParameter", "deleteProgram"]) real[k] = gl[k].bind(gl);
+	const mark = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return s.length + "." + (a >>> 0) + "." + (b >>> 0); };
+	const name = (v, f, b, t) => v + "|" + f + "|" + JSON.stringify([b, t]);
+
+	const begin = p => {
+		const o = { prog: real.createProgram(), sh: [] }, id = [];
+		[[gl.VERTEX_SHADER, p.v], [gl.FRAGMENT_SHADER, p.f]].forEach(([kind, t]) => {
+			const s = gl.createShader(kind), code = t.map(i => d.lines[i]).join("\n"), m = mark(code); id.push(m); known.add(m);
+			real.shaderSource(s, code); real.compileShader(s); real.attachShader(o.prog, s); o.sh.push(s);
+		});
+		for (const [i, n] of p.b) real.bindAttribLocation(o.prog, i, n);
+		if (p.t) real.transformFeedbackVaryings(o.prog, p.t[0], p.t[1]);
+		real.linkProgram(o.prog); ready.set(name(id[0], id[1], p.b, p.t), o); return o;
+	};
+
+	// What the engine calls. A shader that is known is not translated when it asks, and a program that is known is swapped
+	// for the one made here. Everything that takes a program is passed the swapped one.
+	const stand = p => p && p.inner || p;
+	gl.shaderSource = (s, code) => { s.code = code; real.shaderSource(s, code); };
+	gl.compileShader = s => { s.mark = mark(s.code || ""); if (!(s.late = known.has(s.mark))) real.compileShader(s); };
+	gl.getShaderParameter = (s, w) => (s.late && w === gl.COMPILE_STATUS ? true : real.getShaderParameter(s, w));
+	gl.attachShader = (p, s) => { (p.sh ??= [])[real.getShaderParameter(s, gl.SHADER_TYPE) === gl.VERTEX_SHADER ? 0 : 1] = s; real.attachShader(p, s); };
+	gl.bindAttribLocation = (p, i, n) => { (p.at ??= []).push([i, n]); real.bindAttribLocation(p, i, n); };
+	gl.transformFeedbackVaryings = (p, v, m) => { p.tf = [v, m]; real.transformFeedbackVaryings(p, v, m); };
+	gl.linkProgram = p => {
+		const [v, f] = p.sh || [], id = v && f ? name(v.mark, f.mark, p.at || [], p.tf || null) : "", o = ready.get(id);
+		if (o && real.getProgramParameter(o.prog, gl.LINK_STATUS)) { ready.delete(id); p.inner = o.prog; count.given++; return; }
+		for (const s of [v, f]) if (s && s.late) { s.late = false; real.compileShader(s); }
+		real.linkProgram(p); count.own++;
+	};
+	gl.deleteProgram = p => { if (p && p.inner) real.deleteProgram(p.inner); real.deleteProgram(p); };
+	for (const k of ["useProgram", "getProgramParameter", "getProgramInfoLog", "getUniformLocation", "getUniform", "getActiveUniform", "getActiveUniforms", "getUniformIndices", "getActiveAttrib", "getAttribLocation", "getFragDataLocation", "getTransformFeedbackVarying", "getUniformBlockIndex", "getActiveUniformBlockParameter", "getActiveUniformBlockName", "uniformBlockBinding", "validateProgram"]) {
+		const f = gl[k].bind(gl); gl[k] = (p, a, b) => f(stand(p), a, b);
+	}
+
+	const run = async (todo, wide, pause, tell) => {
+		const all = todo.length; let done = 0;
+		while (todo.length || busy.length) {
+			if (gl.isContextLost()) return;
+			for (let n = 0; todo.length && busy.length < wide && n < (tell ? 9 : 1); n++) busy.push(begin(todo.shift()));
+			gl.flush(); await new Promise(r => setTimeout(r, pause));
+			for (let i = busy.length - 1; i >= 0; i--) if (real.getProgramParameter(busy[i].prog, side.COMPLETION_STATUS_KHR)) {
+				if (!real.getProgramParameter(busy[i].prog, gl.LINK_STATUS)) count.bad++;
+				busy[i].sh.forEach(s => gl.deleteShader(s)); busy.splice(i, 1); done++;
+			}
+			if (tell) tell(done / all);
+		}
+	};
+	const n1 = one.length, n2 = rest.length, t = performance.now(), bad = () => (count.bad ? ", " + count.bad + " of them did not work" : "");
+	window.shaderCount = count; await run(one, 2 * cores, 15, tell);
+	return { said: n1 + " programs" + bad(), rest: async () => {                    // while the game is already running: more gently
+		await run(rest, Math.max(2, cores >> 1), 40, null); console.log("PREPARED the other " + n2 + " after " + Math.round((performance.now() - t) / 1000) + " s" + bad());
+	} };
+}
+
+(async () => {
+	const fail = e => { console.error(e); load.style.display = "flex"; say.textContent = "The game could not start.\n" + (e && e.message || e); };
+	const lacks = Engine.getMissingFeatures({ threads: false });
+	if (lacks.length) return fail("This browser lacks: " + lacks.join(", "));
+	let file = 0, prog = 0, then = null, t0 = performance.now();
+	const show = () => { bar.style.width = 100 * (0.5 * file + 0.5 * prog) + "%"; say.textContent = file < 1 ? "Loading the game" : "Preparing the graphics. This takes longest the first time."; };
+	const engine = new Engine(CONFIG), pack = CONFIG.mainPack || CONFIG.executable + ".pck";
+	engine.config.update({ onProgress: (a, b) => { file = b > 0 ? a / b : 0; show(); } });
+	try {
+		const ready = warm(x => { prog = x; show(); }).catch(e => ({ said: "nothing: " + e })).then(r => { prog = 1; show(); then = r.rest; console.log("PREPARED " + r.said + " in " + Math.round(performance.now() - t0) + " ms"); });
+		await Promise.all([engine.init(CONFIG.executable), engine.preloadFile(pack, pack), ready]);
+		await engine.start({ args: ["--main-pack", pack].concat(CONFIG.args || []) });
+		load.remove(); if (then) setTimeout(then, 1500);
+		// On a phone the address bar takes a fifth of the height. The first touch gives the game the whole screen, lying down.
+		// The browser's own back gesture leaves it, and Settings has "Full screen". An iPhone does not allow it: nothing happens.
+		if (small) addEventListener("pointerup", () => { const c = document.getElementById("canvas"); if (c.requestFullscreen && !document.fullscreenElement) c.requestFullscreen({ navigationUI: "hide" }).then(() => screen.orientation.lock("landscape")).catch(() => {}); }, { once: true, capture: true });
+	} catch (e) { fail(e); }
+})();
+</script>
+</body>
+</html>
+

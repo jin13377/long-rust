@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Long Rust</title>
+<meta name="description" content="Laga bilen, plöj genom zombierna och kör längre för varje runda. Gratis, direkt i webbläsaren.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Long Rust: spela gratis i webbläsaren">
+<meta property="og:description" content="Laga bilen, plöj genom zombierna och kör längre för varje runda. Inget att installera.">
+<meta property="og:url" content="https://jin13377.github.io/long-rust/">
+<meta property="og:image" content="https://jin13377.github.io/long-rust/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="sv_SE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#120c08">
+<link rel="icon" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="preload" href="img/inter.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: Inter; src: url(img/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root { color-scheme: dark; --bg: #120c08; --floor: #1d130c; --ink: #f1e8da; --dim: #c2b19c; --go: #f58a35; --bar: 60px; --side: max(5vw, 18px, env(safe-area-inset-left, 0px)); }
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: var(--bar); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 Inter, system-ui, sans-serif; overflow-x: clip; }
+img { display: block; max-width: 100%; height: auto; }
+[hidden] { display: none !important; }
+h2 { margin: 0; font-size: clamp(32px, 4vw, 52px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; text-wrap: balance; }
+h3 { margin: 0; font-size: clamp(24px, 2.6vw, 38px); font-weight: 800; line-height: 1.08; letter-spacing: -.015em; }
+p { margin: 0; max-width: 62ch; }
+a { color: inherit; }
+button, .button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; min-height: 44px; }
+:focus-visible { outline: 3px solid var(--go); outline-offset: 3px; }
+.pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.lead { color: var(--dim); }
+
+/* the orange button of the garage */
+.go { display: inline-flex; align-items: center; gap: .55em; padding: .5em 1.1em .54em; background: var(--go); color: #1a0e06; font-weight: 800; font-size: clamp(26px, 2.6vw, 34px); line-height: 1.15; border-radius: 6px; border: 2px solid #ffd9b3; text-decoration: none; }
+.go:hover { background: #ffa050; }
+.go svg { height: .72em; width: auto; fill: none; stroke: currentColor; stroke-width: 3.4; }
+.go.small { font-size: 18px; padding: .4em .9em; border-width: 0; min-height: 44px; }
+
+/* first screen */
+#top { position: relative; height: calc(100svh - var(--bar)); min-height: 460px; overflow: hidden; background: #2a1710; }
+#top .pic { object-position: 50% 78%; }
+#top::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(18 10 6 / .84), rgb(18 10 6 / .52) 38%, rgb(18 10 6 / 0) 66%); }
+#top .in { position: absolute; z-index: 1; left: var(--side); top: clamp(24px, 9svh, 96px); width: min(700px, 100% - 2 * var(--side)); }
+#top h1 { margin: 0 0 24px; }
+#top .in p { font-size: clamp(18px, 1.7vw, 22px); line-height: 1.45; max-width: 30em; }
+#top .go { margin: 26px 0 14px; }
+#top .in .note { font-size: 15px; color: #e0d0bb; }
+.tongue { position: absolute; z-index: 2; right: var(--side); top: 14px; display: flex; gap: 4px; }
+.tongue button { padding: 0 12px; font-size: 15px; font-weight: 600; opacity: .75; }
+.tongue button[aria-pressed=true] { opacity: 1; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+#stage { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; border: 0; background: #0b0a09; }
+.on #top .in, .on .tongue { display: none; }
+#inapp { display: none; padding: 12px var(--side); background: #f1e8da; color: #1a0e06; font-size: 15px; line-height: 1.4; }
+
+/* the bar under it, which stays at the top afterwards */
+nav { position: sticky; top: 0; z-index: 5; height: var(--bar); display: flex; align-items: center; gap: 4px; padding: 0 var(--side); background: #0d0906; }
+nav .links { flex: 1; display: flex; gap: clamp(2px, 1.4vw, 18px); overflow-x: auto; scrollbar-width: none; margin-left: -10px; }
+nav .links a { flex: none; padding: 10px; font-size: 15px; font-weight: 600; text-decoration: none; color: var(--dim); }
+nav .links a:hover { color: var(--ink); }
+
+/* the garage */
+#garage { position: relative; background: #0f0a06; }
+#garage .room { position: relative; height: clamp(320px, 45.5vw, 860px); overflow: hidden; }
+#garage .room .pic { object-position: 53% 60%; transition: opacity .28s; }
+#garage .say { position: absolute; z-index: 1; left: var(--side); top: clamp(24px, 4vw, 64px); width: min(27vw, 400px); }
+#garage .say p { margin-top: 16px; font-size: 16px; }
+.bench { padding: 0 var(--side) clamp(32px, 4vw, 56px); display: grid; gap: 22px; background: linear-gradient(#0f0a06, var(--bg)); }
+.cars { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.cars button { text-align: left; padding: 12px 14px; background: #20160e; border-radius: 5px; line-height: 1.25; box-shadow: inset 0 -3px 0 transparent; }
+.cars button b { display: block; font-size: 19px; }
+.cars button span { font-size: 14px; color: var(--dim); }
+.cars button[aria-pressed=true] { background: #33220f; box-shadow: inset 0 -3px 0 var(--go); }
+.build { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); gap: 12px 40px; align-items: center; }
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.steps button { padding: 0 2px; text-align: left; font-size: 14px; font-weight: 600; line-height: 1.25; color: var(--dim); display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; }
+.steps button::before { content: ""; height: 10px; width: 100%; background: #3a2817; border-radius: 2px; }
+.steps button.lit::before { background: var(--go); }
+.steps button[aria-pressed=true] { color: var(--ink); }
+
+/* the roads */
+.head { padding: clamp(48px, 7vw, 104px) var(--side) clamp(24px, 3vw, 44px); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); gap: 14px 40px; align-items: end; }
+.roads { list-style: none; margin: 0; padding: 0; }
+.roads li { position: relative; height: clamp(210px, 27vw, 460px); overflow: hidden; }
+.roads li::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(12 7 4 / .86), rgb(12 7 4 / .5) 34%, rgb(12 7 4 / 0) 62%); }
+.roads div { position: absolute; z-index: 1; left: var(--side); bottom: clamp(18px, 2.4vw, 36px); width: min(420px, 100% - 2 * var(--side)); }
+.roads p { margin-top: 8px; line-height: 1.45; }
+.roads b { display: block; margin-top: 6px; color: #ffb77d; }
+
+/* the dead */
+.dead { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.dead li { position: relative; height: clamp(440px, 44vw, 720px); overflow: hidden; }
+.dead li::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(12 7 4 / 0) 46%, rgb(12 7 4 / .92) 78%); }
+.dead div { position: absolute; z-index: 1; left: 18px; right: 16px; bottom: 20px; min-height: 150px; }
+.dead p { margin-top: 8px; font-size: 15px; line-height: 1.45; }
+
+/* what goes on the roof */
+.guns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.guns li { position: relative; height: clamp(210px, 25vw, 420px); overflow: hidden; }
+.guns li::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(12 7 4 / 0) 45%, rgb(12 7 4 / .85)); }
+.guns div { position: absolute; z-index: 1; left: var(--side); right: 18px; bottom: 18px; }
+.guns li:nth-child(even) div { left: 24px; }
+.guns p { line-height: 1.4; }
+
+/* the lever */
+#lever { position: relative; min-height: min(56vw, 92svh); display: flex; align-items: flex-end; overflow: hidden; }
+#lever::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(8 5 3 / 0) 50%, rgb(8 5 3 / .9) 86%); }
+#lever div { position: relative; z-index: 1; padding: 46vw var(--side) clamp(28px, 4vw, 60px); }
+#lever p { margin-top: 12px; }
+
+/* the radio */
+#radio { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: #1a110a; }
+#radio .see { position: relative; }
+#radio .see { min-height: 520px; }
+#radio .pic { object-position: 96% 100%; }
+#radio .in { padding: clamp(40px, 5.5vw, 84px) var(--side) clamp(40px, 5.5vw, 84px) clamp(28px, 4vw, 64px); }
+.set { margin-top: 26px; padding: 16px; background: #17110c; border-radius: 8px; border: 1px solid #3b2a1b; }
+.glow { height: 62px; display: flex; align-items: center; overflow: hidden; background: #0a0604; border-radius: 4px; padding: 0 16px; white-space: nowrap; font: 700 25px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; color: #ffb35c; }
+.glow span { -webkit-mask: radial-gradient(circle, #000 62%, transparent 72%) 0 0 / 3px 3px; mask: radial-gradient(circle, #000 62%, transparent 72%) 0 0 / 3px 3px; }
+.knobs { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 8px; margin-top: 12px; }
+.knobs button { background: #2b1e13; border-radius: 4px; font-weight: 700; font-size: 16px; }
+.knobs button:hover, .cars button:hover { background: #3c2a19; }
+.songs { columns: 2; column-gap: 20px; margin: 22px -8px 0; padding: 0; list-style: none; }
+.songs button { width: 100%; text-align: left; padding: 9px 8px; font-size: 16px; line-height: 1.3; border-radius: 4px; }
+.songs li { break-inside: avoid; }
+.songs button:hover { background: #2b1e13; }
+.songs button[aria-pressed=true] { background: var(--go); color: #1a0e06; font-weight: 700; }
+
+/* how to drive */
+#keys .two { padding: 0 var(--side) clamp(48px, 7vw, 104px); display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: 32px clamp(28px, 5vw, 80px); align-items: center; }
+dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 11px 22px; align-items: center; }
+dt { display: flex; gap: 5px; }
+dd { margin: 0; }
+kbd { min-width: 38px; padding: 5px 9px 7px; text-align: center; font: 700 15px/1.3 Inter, sans-serif; background: var(--ink); color: #1a0e06; border-radius: 5px; box-shadow: inset 0 -4px 0 #bba88d; }
+.phone { border: 12px solid #060403; border-radius: 34px; overflow: hidden; box-shadow: 0 0 0 1.5px #4a382a; }
+footer a { padding: 10px 0; }
+.under { margin-top: 14px; font-size: 15px; color: var(--dim); }
+
+/* the end */
+#end { position: relative; overflow: hidden; }
+#end .pic { object-position: 60% 50%; }
+#end::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(18 12 8 / .72), rgb(18 12 8 / .5)); }
+#end .in { position: relative; z-index: 1; padding: clamp(64px, 11vw, 170px) var(--side); display: grid; justify-items: start; gap: 24px; }
+.send { display: flex; flex-wrap: wrap; gap: 10px; }
+.send > * { display: inline-flex; align-items: center; padding: 0 18px; min-height: 46px; background: #f1e8da; color: #1a0e06; font-size: 16px; font-weight: 700; border-radius: 5px; text-decoration: none; }
+footer { padding: 28px var(--side) 40px; display: flex; flex-wrap: wrap; gap: 6px 28px; justify-content: space-between; font-size: 15px; color: var(--dim); background: #0d0906; }
+
+@media (max-width: 1000px) {
+	#garage .say { position: static; width: auto; padding: 44px var(--side) 22px; }
+	#garage .room { height: 62vw; }
+	.build, .head, #radio, #keys .two { grid-template-columns: minmax(0, 1fr); }
+	#radio .see { min-height: 0; height: 58vw; }
+	#radio .in { padding-left: var(--side); }
+	.dead { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+	.dead li { flex: 0 0 min(68vw, 330px); height: 480px; scroll-snap-align: center; }
+}
+@media (max-width: 700px) {
+	#top .pic { inset: auto 0 0; height: 58%; object-position: 62% 100%; -webkit-mask: linear-gradient(transparent, #000 34%); mask: linear-gradient(transparent, #000 34%); }
+	#top { background: linear-gradient(#24130c, #6b3b26 62%); }
+	#top::after { display: none; }
+	#top .in { top: 62px; }
+	.cars { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--side)); padding: 0 var(--side); }
+	.cars button { flex: 0 0 132px; }
+	.roads .pic { object-position: 62% 50%; }
+	.roads li::after { background: linear-gradient(rgb(12 7 4 / 0) 14%, rgb(12 7 4 / .88) 82%); }
+	.roads li { height: 340px; }
+	.guns { grid-template-columns: minmax(0, 1fr); }
+	.guns li:nth-child(even) div { left: var(--side); }
+	#lever { min-height: 120vw; } #lever .pic { object-position: 38% 0; }
+	.songs { columns: 1; }
+	.phone { border-width: 8px; border-radius: 22px; }
+}
+@media (max-height: 520px) and (orientation: landscape) { #top .in { top: 14px; } #top h1 { margin-bottom: 8px; width: 60%; } #top .go { margin: 12px 0 8px; } #top .in p { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } #garage .room .pic { transition: none; } }
+</style>
+</head>
+<body>
+<div id="inapp" data-t="inapp">Du är i en inbyggd webbläsare. Tryck på ⋯ och välj ”Öppna i webbläsare”, så går spelet bättre.</div>
+
+<header id="top">
+	<picture><source media="(max-width: 700px)" srcset="img/hero_s.webp"><img class="pic" src="img/hero.webp" alt="En rostig röd bil i skymningen och två zombier framför den" fetchpriority="high"></picture>
+	<div class="tongue"><button data-lang="sv" aria-pressed="true">Svenska</button><button data-lang="en" aria-pressed="false">English</button></div>
+	<div class="in">
+		<h1><img src="img/title.webp" width="1400" height="180" alt="Long Rust"></h1>
+		<p data-t="lead">Laga bilen, plöj genom zombierna och kom lite längre för varje runda. Gratis och direkt i webbläsaren.</p>
+		<a class="go play" href="play/"><span data-t="play">Spela</span><svg viewBox="0 0 34 22" aria-hidden="true"><path d="M2 2l8 9-8 9M13 2l8 9-8 9M24 2l8 9-8 9"/></svg></a>
+		<p class="note" data-t="size">Laddar 130 MB första gången. Inget att installera.</p>
+	</div>
+</header>
+
+<nav>
+	<div class="links">
+		<a href="#garage" data-t="n1">Garaget</a><a href="#roads" data-t="n2">Vägarna</a><a href="#dead" data-t="n3">De döda</a><a href="#guns" data-t="n4">Vapnen</a><a href="#radio" data-t="n5">Radion</a><a href="#keys" data-t="n6">Så kör du</a>
+	</div>
+	<a class="go small play" id="again" href="play/" hidden data-t="play">Spela</a>
+	<button class="go small" id="full" hidden data-t="full">Helskärm</button>
+</nav>
+
+<main>
+<section id="garage">
+	<div class="say">
+		<h2 data-t="g1">Börja med en trött Cardinal</h2>
+		<p data-t="g2">Varje runda ger skrot. Skrotet blir däck, motor, tank, spikar och nitro, och allt syns på bilen. När den är färdigbyggd får du köpa nästa.</p>
+	</div>
+	<div class="room" id="room"></div>
+	<div class="bench">
+		<div class="cars" id="cars"></div>
+		<div class="build"><div class="steps" id="steps"></div><p id="about"></p></div>
+	</div>
+</section>
+
+<section id="roads">
+	<div class="head"><h2 data-t="r1">Fem vägar, från höstlandet till där ljuset tar slut</h2><p class="lead" data-t="r2">Vädret växlar mellan sol, dimma, regn, snö och åska. Dåligt väder betalar bättre.</p></div>
+	<ol class="roads" id="list"></ol>
+</section>
+
+<section id="dead">
+	<div class="head"><h2 data-t="d1">Fem sorters döda</h2><p class="lead" data-t="d2">De tar tag i bilen, sliter loss plåt och drar ner farten. Kör över dem, skjut dem eller låt en bränsletunna göra jobbet.</p></div>
+	<ul class="dead" id="who" tabindex="0"></ul>
+</section>
+
+<section id="guns">
+	<div class="head"><h2 data-t="w1">Sätt något på taket</h2><p class="lead" data-t="w2">Vapnen siktar och skjuter själva. Du kör.</p></div>
+	<ul class="guns" id="roof"></ul>
+</section>
+
+<section id="lever">
+	<img class="pic" src="img/vault.webp" loading="lazy" alt="En grotta med vattenfall, månljus och en upplyst väg">
+	<div><h2 data-t="l1">Det finns en spak i Pine Pass</h2><p data-t="l2">Kör sakta fram till den. Mer än så säger vi inte.</p></div>
+</section>
+
+<section id="radio">
+	<div class="see"><img class="pic" src="img/seat.webp" loading="lazy" alt="Från förarplatsen: ratten, bilradion och en zombie på motorhuven"></div>
+	<div class="in">
+		<h2 data-t="m1">98.3 spelar Neon Rune</h2>
+		<p class="lead" style="margin-top:14px" data-t="m2">Tjugo låtar, samma som i bilen.</p>
+		<div class="set">
+			<div class="glow" aria-live="polite"><span id="now">98.3 NEON RUNE</span></div>
+			<div class="knobs"><button id="prev" data-t="prev">Förra</button><button id="hit" data-t="hit">Lyssna</button><button id="next" data-t="next">Nästa</button></div>
+		</div>
+		<ol class="songs" id="songs"></ol>
+	</div>
+</section>
+
+<section id="keys">
+	<div class="head"><h2 data-t="k1">Så kör du</h2><p class="lead" data-t="k2">Håll bilen rak i luften och landa på hjulen. Handkontroll fungerar också.</p></div>
+	<div class="two">
+		<dl id="how"></dl>
+		<div><img class="phone" src="img/phone.webp" loading="lazy" width="1200" height="555" alt="Spelet på en telefon, med knappar för gas, broms, lutning, nitro och tuta">
+		<p class="under" data-t="k3">På telefonen ligger allt på skärmen. Vänd den på sidan och använd wifi första gången. En dator eller en ganska ny telefon behövs.</p></div>
+	</div>
+</section>
+
+<section id="end">
+	<img class="pic" src="img/road0.webp" loading="lazy" alt="">
+	<div class="in">
+		<h2 data-t="e1">Hur långt kommer du?</h2>
+		<a class="go play" href="play/"><span data-t="play">Spela</span><svg viewBox="0 0 34 22" aria-hidden="true"><path d="M2 2l8 9-8 9M13 2l8 9-8 9M24 2l8 9-8 9"/></svg></a>
+		<div class="send"><a id="face" target="_blank" rel="noopener" data-t="face">Dela på Facebook</a><button id="copy" data-t="copy">Kopiera länken</button></div>
+	</div>
+</section>
+</main>
+
+<footer><span data-t="f1">Long Rust är fortfarande under arbete. Musik: Neon Rune. Dina framsteg sparas bara i din egen webbläsare.</span><a href="licences.txt" data-t="f2">Licenser</a></footer>
+
+<script>
+{
+const $ = q => document.querySelector(q), all = q => document.querySelectorAll(q);
+// The page is written in Swedish; this is the English of it.
+const EN = {
+	inapp: "You are in a built-in browser. Tap ⋯ and choose “Open in browser”. The game runs better there.",
+	lead: "Fix the car, plough through the dead and get a little farther every run. Free, right here in your browser.", play: "Play", size: "Loads 130 MB the first time. Nothing to install.",
+	n1: "Garage", n2: "Roads", n3: "The dead", n4: "Weapons", n5: "Radio", n6: "How to drive", full: "Full screen",
+	g1: "Start with a tired Cardinal", g2: "Every run earns scrap. Scrap becomes tyres, engine, tank, spikes and nitro, and all of it shows on the car. Finish one vehicle and you may buy the next.",
+	r1: "Five roads, from autumn farmland to where the light ends", r2: "Sun, fog, rain, snow and thunder take turns. Bad weather pays better.",
+	d1: "Five kinds of dead", d2: "They grab the car, tear panels off and drag it down. Run them over, shoot them or let a fuel drum do the work.",
+	w1: "Put something on the roof", w2: "The weapons aim and fire by themselves. You drive.",
+	l1: "There is a lever in Pine Pass", l2: "Roll up to it slowly. That is all we are saying.",
+	m1: "98.3 plays Neon Rune", m2: "Twenty songs, the same as in the car.", prev: "Back", hit: "Listen", next: "Next",
+	k1: "How to drive", k2: "Keep the car level in the air and land on the wheels. A gamepad works too.",
+	k3: "On a phone everything is on the screen. Turn it sideways, and use wifi the first time. You need a computer or a fairly new phone.",
+	e1: "How far will you get?", face: "Share on Facebook", copy: "Copy the link", f1: "Long Rust is still being made. Music: Neon Rune. Your progress is kept in your own browser only.", f2: "Licences" };
+const SV = {}; for (const e of all("[data-t]")) SV[e.dataset.t] = e.textContent;
+let lang = "sv"; const T = (sv, en) => lang === "sv" ? sv : en;
+
+const STEP = [["Som den hittades", "As found"], ["Hjul och fjädring", "Wheels and suspension"], ["Förstärkt kaross", "Reinforced body"], ["Fullt utrustad", "Fully upgraded"]];
+const CARS = [
+	["Cardinal", ["Sportkupé", "Fastback"], ["Snabb, låg och balanserad. Den du börjar med.", "Quick, low and balanced. The one you start with."]],
+	["Harrow", ["Kombi", "Estate"], ["Långbent och outtröttlig. Bättre direkt ur ladan än Cardinal någonsin blev.", "Long-legged and tireless. Better out of the shed than the Cardinal ever got."]],
+	["Jackal", ["Motorcykel", "Motorcycle"], ["Snabbast på vägen och hemma i bergen. Hoppa över de döda, plöj dem inte.", "Fastest thing on the road and at home on a mountain. Jump the dead, don't plough them."]],
+	["Oxbow", ["Pickup", "Pickup"], ["Bondjärn. Går genom murar och folkmassor.", "Farm iron. Walks through walls and crowds."]],
+	["Tusker", ["Expeditionsbil 4×4", "Expedition 4×4"], ["Byggd för där ljuset tar slut. Alla hjul drar, och lamporna når längre än någon annans.", "Built for where the light ends. Every wheel pulls, and its lamps reach further than any other's."]]];
+const FILE = [0, 1, 3, 2, 4];
+const ROADS = [
+	["Ash Road", "2 600 m", ["Bondland, ett dött raffinaderi och stenbrottet bakom det.", "Farm country, a dead refinery and the quarry behind it."]],
+	["Salt Highway", "3 300 m", ["Motorvägen rasade när havet försvann. Långa hopp mellan det som står kvar.", "The motorway came down with the sea. Long jumps between what is left of it."]],
+	["Pine Pass", "3 700 m", ["Upp genom skogen och över toppen, i kall dimma.", "Up through the timber country and over the top, in cold fog."]],
+	["Cinder City", "4 300 m", ["Där allt började. Natt, eldar och alla som aldrig kom ut.", "Where it started. Night, fires, and everyone who never got out."]],
+	["Blackout", "4 700 m", ["Bortom staden lättar röken aldrig. Ingen sol, ingen måne, inget ljus utom ditt.", "Past the city the smoke never lifts. No sun, no moon, no lights but yours."]]];
+const DEAD = [
+	["Zombie", ["Långsam och dum, men de kommer i klungor och hänger sig fast. Håll farten uppe.", "Slow and stupid, but they come in crowds and hang on. Keep moving."]],
+	["Leaper", ["Hoppar upp på allt som går under 54 km/h. Bromsa hårt för att skaka av den.", "Jumps on anything slower than 54 km/h. Brake hard to shake it off."]],
+	["Crawler", ["För låg för stötfångaren. Den far in under hjulen, så räkna med ett skutt.", "Too low for the bumper. It goes under the wheels, so expect a hop."]],
+	["Bloater", ["Full av gas och spricker när den träffas. Kör på snabbt och var borta.", "Full of gas and bursts when hit. Hit it fast and be gone."]],
+	["Brute", ["Tvärstoppar en lätt bil och knuffar den bakåt. Kom i full fart eller med spikar.", "Stops a light car dead and shoves it back. Come at full speed, or with spikes."]]];
+const GUNS = [
+	[["Kulspruta", "Machine gun"], ["Mejar en rad i taget.", "Mows them down a row at a time."]],
+	[["Kanon", "Cannon"], ["Få skott, stora hål. Öppnar väggar.", "Few rounds, big holes. Opens walls."]],
+	[["Missiler", "Missiles"], ["Letar själva upp sina mål.", "Find their own way."]],
+	[["Gruvlaser", "Mining laser"], ["Skär rakt igenom och laddar om sig själv.", "Cuts straight through and recharges by itself."]]];
+const KEYS = [
+	[["W", "↑"], ["Gas", "Gas"]], [["S", "↓"], ["Broms, sedan back", "Brake, then reverse"]], [["A", "D"], ["Luta bakåt och framåt i luften", "Tilt back and forward in the air"]],
+	[["Shift"], ["Nitro", "Nitro"]], [["H"], ["Tuta", "Horn"]], [["C"], ["Byt kamera, även förarplatsen", "Next camera, the driver's seat too"]], [["T"], ["Nästa låt, håll inne för att stänga av", "Next song, hold to switch off"]], [["Esc"], ["Paus", "Pause"]]];
+const SONGS = [["Neon Gibberish", "neon_gibberish", 0.0], ["Neon Fever Drive", "neon_fever_drive", 0.0], ["Rebar Confidence", "rebar_confidence", -0.5], ["Midnight on the Porch", "midnight_on_the_porch", -0.4], ["Templar Switch", "templar_switch", -0.3], ["Somebody Stop Me", "somebody_stop_me", -5.3], ["Candleheld Mercy", "candleheld_mercy", -0.6], ["Dice in Pocket", "dice_in_pocket", -5.4], ["Faded Signal", "faded_signal", -0.8], ["Icarus", "icarus", -0.6], ["Lucid Dreaming 1", "lucid_dreaming_1", -0.5], ["Lucid Dreaming", "lucid_dreaming", -5.4], ["Marble Orange", "marble_orange", -0.3], ["My Body Knows", "my_body_knows", 1.2], ["My Boom Boom", "my_boom_boom", -1.1], ["Neon Pixel Rain", "neon_pixel_rain", -0.2], ["Old Tape Summer", "old_tape_summer", 0.2], ["Silver Moon Rain", "silver_moon_rain", 0.0], ["Stronger Than I Think I Am", "stronger_than_i_think_i_am", -5.3], ["Warmline Transit", "warmline_transit", -0.3]];
+
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const pic = (src, alt = "") => { const e = el("img", undefined, "pic"); e.loading = "lazy"; e.alt = alt; e.src = "img/" + src + ".webp"; return e; };
+
+// the garage: one picture over the other, so that only the car seems to change
+let car = 0, step = 0; const room = $("#room");
+const show = () => {
+	const e = pic("car" + FILE[car] + step, CARS[car][0]); e.loading = "eager"; e.style.opacity = 0; room.append(e);
+	e.decode().catch(() => {}).then(() => { e.style.opacity = 1; setTimeout(() => { while (room.firstChild !== e && room.firstChild) room.firstChild.remove(); }, 320); });
+	all("#cars button").forEach((b, i) => b.setAttribute("aria-pressed", i === car));
+	all("#steps button").forEach((b, i) => { b.setAttribute("aria-pressed", i === step); b.classList.toggle("lit", i <= step); });
+	$("#about").textContent = T(...CARS[car][2]);
+};
+
+const fill = () => {
+	document.documentElement.lang = lang;
+	for (const e of all("[data-t]")) e.textContent = (lang === "sv" ? SV : EN)[e.dataset.t];
+	all("[data-lang]").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === lang));
+	$("#cars").replaceChildren(...CARS.map((c, i) => { const b = el("button"); b.append(el("b", c[0]), el("span", T(...c[1]))); b.onclick = () => { car = i; show(); }; return b; }));
+	$("#steps").replaceChildren(...STEP.map((s, i) => { const b = el("button", T(...s)); b.onclick = () => { step = i; show(); }; return b; }));
+	const card = (src, name, line, extra) => { const li = el("li"), d = el("div"); d.append(el("h3", name)); if (extra) d.append(el("b", extra)); d.append(el("p", line)); li.append(pic(src), d); return li; };
+	$("#list").replaceChildren(...ROADS.map((r, i) => card("road" + i, r[0], T(...r[2]), r[1])));
+	$("#who").replaceChildren(...DEAD.map((r, i) => card("dead" + i, r[0], T(...r[1]))));
+	$("#roof").replaceChildren(...GUNS.map((r, i) => card("gun" + i, T(...r[0]), T(...r[1]))));
+	$("#how").replaceChildren(...KEYS.flatMap(([k, t]) => { const a = el("dt"); a.append(...k.map(x => el("kbd", x))); return [a, el("dd", T(...t))]; }));
+	show(); tell();
+};
+
+// the radio: the very files the game plays
+const player = new Audio(); let on = -1; const can = player.canPlayType('audio/ogg; codecs="vorbis"') !== "";
+const tell = () => {
+	$("#now").textContent = !can ? T("98.3 HÖRS I SPELET", "98.3 PLAYS IN THE GAME") : on < 0 ? "98.3 NEON RUNE" : "98.3 " + SONGS[on][0].toUpperCase();
+	$("#hit").textContent = on >= 0 && !player.paused ? T("Pausa", "Pause") : T("Lyssna", "Listen");
+	all("#songs button").forEach((b, i) => b.setAttribute("aria-pressed", i === on));
+};
+const tune = i => { on = (i + SONGS.length) % SONGS.length; player.src = "play/radio/" + SONGS[on][1] + ".ogg"; player.volume = Math.min(1, .8 * 10 ** (SONGS[on][2] / 20)); player.play().catch(() => {}); tell(); };
+$("#songs").replaceChildren(...SONGS.map((s, i) => { const li = el("li"), b = el("button", s[0]); b.disabled = !can; b.onclick = () => tune(i); li.append(b); return li; }));
+$("#hit").onclick = () => { if (on < 0) tune(Math.floor(Math.random() * SONGS.length)); else if (player.paused) player.play(); else player.pause(); };
+$("#next").onclick = () => tune(on + 1); $("#prev").onclick = () => tune(on < 0 ? 0 : on - 1);
+for (const b of ["#hit", "#next", "#prev"]) $(b).disabled = !can;
+player.onplay = player.onpause = tell; player.onended = () => tune(on + 1);
+
+// Play. On a computer the game takes the place of the picture at the top. A phone needs the whole screen, so there it gets a page of its own.
+const phone = /Android|iPhone|iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
+const upTop = new IntersectionObserver(([e]) => { $("#again").hidden = e.isIntersecting || document.body.classList.contains("on"); }, { threshold: .15 }); upTop.observe($("#top"));
+const start = () => {
+	player.pause(); scrollTo({ top: 0 });
+	if (document.body.classList.contains("on")) return $("#stage").contentWindow.focus();
+	const f = el("iframe"); f.id = "stage"; f.title = "Long Rust"; f.allow = "autoplay; fullscreen; gamepad"; f.src = "play/"; f.onload = () => f.contentWindow.focus();
+	$("#top").append(f); document.body.classList.add("on"); $("#full").hidden = false; $("#again").hidden = true;
+};
+all(".play").forEach(a => a.addEventListener("click", e => { if (phone || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); start(); }));
+$("#full").onclick = () => { scrollTo({ top: 0 }); const f = $("#stage"); (f.requestFullscreen ? f.requestFullscreen() : Promise.reject()).catch(() => { location.href = "play/"; }).then(() => f.contentWindow.focus()); };
+
+const here = location.origin + location.pathname.replace(/index\.html$/, "");
+$("#face").href = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(here);
+$("#copy").onclick = async () => { try { await navigator.clipboard.writeText(here); $("#copy").textContent = T("Kopierad", "Copied"); } catch { prompt(T("Kopiera länken:", "Copy the link:"), here); } };
+if (/FBAN|FBAV|FB_IAB|Instagram|Messenger/.test(navigator.userAgent)) $("#inapp").style.display = "block";
+
+all("[data-lang]").forEach(b => b.onclick = () => { lang = b.dataset.lang; try { localStorage.setItem("longrust_lang", lang); } catch {} fill(); });
+let said = null; try { said = localStorage.getItem("longrust_lang"); } catch {}
+lang = said || (/^(sv|nb|nn|no|da)/.test(navigator.language) ? "sv" : "en"); fill();
+}
+</script>
+</body>
+</html>
