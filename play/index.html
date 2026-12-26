@@ -29,10 +29,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a09; col
 <script src="index.js"></script>
 <script>
 "use strict";
-const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":136289340,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":136289420,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 // The large files come in compressed pieces, because free hosts take no file above 25 MB. tools/make_lite.py cuts them and
 // writes here how many there are of each. The engine asks for the whole file and gets it, joined on the way in.
-const PIECES = {"index.pck": 6, "index.wasm": 2}, MARK = "?v=2c51dabc", get = window.fetch.bind(window);
+const PIECES = {"index.pck": 6, "index.wasm": 2}, MARK = "?v=d6a208d9", get = window.fetch.bind(window);
 const piece = (at, left) => get(at).then(r => { if (!r.ok) throw new Error("Could not fetch " + at + " (" + r.status + ")"); return r.body.pipeThrough(new DecompressionStream("gzip")); })
 	.catch(e => { if (!left) throw e; return new Promise(r => setTimeout(r, 1000)).then(() => piece(at, left - 1)); });
 window.fetch = (what, how) => {
