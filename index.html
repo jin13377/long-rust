@@ -237,7 +237,7 @@ footer { padding: 28px var(--side) 40px; display: flex; flex-wrap: wrap; gap: 6p
 	<div class="see"><img class="pic" src="img/seat.webp" loading="lazy" alt="Från förarplatsen: ratten, bilradion och en zombie på motorhuven"></div>
 	<div class="in">
 		<h2 data-t="m1">98.3 spelar Neon Rune</h2>
-		<p class="lead" style="margin-top:14px" data-t="m2">Tjugo låtar, samma som i bilen.</p>
+		<p class="lead" style="margin-top:14px" data-t="m2">Tjugosju låtar, samma som i bilen.</p>
 		<div class="set">
 			<div class="glow" aria-live="polite"><span id="now">98.3 NEON RUNE</span></div>
 			<div class="knobs"><button id="prev" data-t="prev">Förra</button><button id="hit" data-t="hit">Lyssna</button><button id="next" data-t="next">Nästa</button></div>
@@ -280,7 +280,7 @@ const EN = {
 	d1: "Five kinds of dead", d2: "They grab the car, tear panels off and drag it down. Run them over, shoot them or let a fuel drum do the work.",
 	w1: "Put something on the roof", w2: "The weapons aim and fire by themselves. You drive.",
 	l1: "There is a lever in Pine Pass", l2: "Roll up to it slowly. That is all we are saying.",
-	m1: "98.3 plays Neon Rune", m2: "Twenty songs, the same as in the car.", prev: "Back", hit: "Listen", next: "Next",
+	m1: "98.3 plays Neon Rune", m2: "Twenty-seven songs, the same as in the car.", prev: "Back", hit: "Listen", next: "Next",
 	k1: "How to drive", k2: "Keep the car level in the air and land on the wheels. A gamepad works too.",
 	k3: "On a phone everything is on the screen. Turn it sideways, and use wifi the first time. You need a computer or a fairly new phone.",
 	e1: "How far will you get?", face: "Share on Facebook", copy: "Copy the link", f1: "Long Rust is still being made. Music: Neon Rune. Your progress is kept in your own browser only.", f2: "Licences" };
@@ -315,7 +315,7 @@ const GUNS = [
 const KEYS = [
 	[["W", "↑"], ["Gas", "Gas"]], [["S", "↓"], ["Broms, sedan back", "Brake, then reverse"]], [["A", "D"], ["Luta bakåt och framåt i luften", "Tilt back and forward in the air"]],
 	[["Shift"], ["Nitro", "Nitro"]], [["H"], ["Tuta", "Horn"]], [["C"], ["Byt kamera, även förarplatsen", "Next camera, the driver's seat too"]], [["T"], ["Nästa låt, håll inne för att stänga av", "Next song, hold to switch off"]], [["Esc"], ["Paus", "Pause"]]];
-const SONGS = [["Neon Gibberish", "neon_gibberish", 0.0], ["Neon Fever Drive", "neon_fever_drive", 0.0], ["Rebar Confidence", "rebar_confidence", -0.5], ["Midnight on the Porch", "midnight_on_the_porch", -0.4], ["Templar Switch", "templar_switch", -0.3], ["Somebody Stop Me", "somebody_stop_me", -5.3], ["Candleheld Mercy", "candleheld_mercy", -0.6], ["Dice in Pocket", "dice_in_pocket", -5.4], ["Faded Signal", "faded_signal", -0.8], ["Icarus", "icarus", -0.6], ["Lucid Dreaming 1", "lucid_dreaming_1", -0.5], ["Lucid Dreaming", "lucid_dreaming", -5.4], ["Marble Orange", "marble_orange", -0.3], ["My Body Knows", "my_body_knows", 1.2], ["My Boom Boom", "my_boom_boom", -1.1], ["Neon Pixel Rain", "neon_pixel_rain", -0.2], ["Old Tape Summer", "old_tape_summer", 0.2], ["Silver Moon Rain", "silver_moon_rain", 0.0], ["Stronger Than I Think I Am", "stronger_than_i_think_i_am", -5.3], ["Warmline Transit", "warmline_transit", -0.3]];
+const SONGS = [["Neon Gibberish", "neon_gibberish", 0.0], ["Neon Fever Drive", "neon_fever_drive", 0.0], ["Rebar Confidence", "rebar_confidence", -0.5], ["Midnight on the Porch", "midnight_on_the_porch", -0.4], ["Templar Switch", "templar_switch", -0.3], ["Somebody Stop Me", "somebody_stop_me", -5.3], ["Across the Water (Remix)", "across_the_water_remix", -2.0], ["Banana on Ice (Remix)", "banana_on_ice_remix", -1.1], ["Candleheld Mercy", "candleheld_mercy", -0.6], ["Cosmic Arpeggios x Chrome Castle Hymns", "cosmic_arpeggios_x_chrome_castle_hymns", -0.3], ["Dice in Pocket", "dice_in_pocket", -5.4], ["Faded Signal", "faded_signal", -0.8], ["Icarus", "icarus", -0.6], ["Lucid Dreaming 1", "lucid_dreaming_1", -0.5], ["Lucid Dreaming", "lucid_dreaming", -5.4], ["Marble Orange", "marble_orange", -0.3], ["My Body Knows", "my_body_knows", 1.2], ["My Boom Boom", "my_boom_boom", -1.1], ["My Boom Boom x Across the Water", "my_boom_boom_x_across_the_water", -0.5], ["Neon Pixel Rain", "neon_pixel_rain", -0.2], ["Neon Tribal Pulse (Remix)", "neon_tribal_pulse_remix", 0.6], ["Old Tape Summer", "old_tape_summer", 0.2], ["Silver Moon Rain", "silver_moon_rain", 0.0], ["Stronger Than I Think I Am", "stronger_than_i_think_i_am", -5.3], ["Sunlit Forgiveness (Remix)", "sunlit_forgiveness_remix", 0.6], ["Untitled x Copper Rainbows", "untitled_x_copper_rainbows", 0.4], ["Warmline Transit", "warmline_transit", -0.3]];
 
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const pic = (src, alt = "") => { const e = el("img", undefined, "pic"); e.loading = "lazy"; e.alt = alt; e.src = "img/" + src + ".webp"; return e; };
